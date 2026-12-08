@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { Badge } from './Badge.jsx';
 import { Button } from './Button.jsx';
 import { EmptyState } from './EmptyState.jsx';
@@ -34,13 +35,14 @@ function Celda({ columna, fila }) {
 }
 
 export function DataTable({ caption, cols, rows, acts, select, sel, setSel, onAct, onRowClick, selectedRowId }) {
+  const captionId = useId();
   const alternar = id => setSel(sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id]);
 
   return (
     <div className="card">
-      <div className="tw">
+      <div className="tw" role="region" tabIndex={0} aria-labelledby={captionId}>
         <table>
-          <caption>{caption}</caption>
+          <caption id={captionId}>{caption}</caption>
           <thead>
             <tr>
               {select && (

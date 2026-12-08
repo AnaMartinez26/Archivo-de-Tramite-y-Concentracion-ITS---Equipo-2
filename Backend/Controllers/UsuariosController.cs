@@ -133,25 +133,13 @@ public class UsuariosController : ControllerBase
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Eliminar(int id)
     {
-        var dto = new CambiarEstadoUsuarioDto
-        {
-            Estado = "Inactivo"
-        };
-
-        var resultado = await _usuarios.CambiarEstadoAsync(
-            id,
-            dto,
-            UsuarioId
-        );
+        var resultado = await _usuarios.EliminarAsync(id, UsuarioId);
 
         return resultado.Exito
-            ? Ok(ApiResponse<UsuarioDto>.Ok(
-                resultado.Data!,
-                "Usuario desactivado correctamente."
-            ))
+            ? Ok(ApiResponse<bool>.Ok(true, resultado.Mensaje))
             : StatusCode(
                 resultado.StatusCode,
-                ApiResponse<UsuarioDto>.Fail(resultado.Mensaje)
+                ApiResponse<bool>.Fail(resultado.Mensaje)
             );
     }
 }

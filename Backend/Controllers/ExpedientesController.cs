@@ -22,6 +22,7 @@ public class ExpedientesController : ControllerBase
 
     // POST api/expedientes
     [HttpPost]
+    [Authorize(Roles = "Administrador,Encargada de Archivo,Servicio Social")]
     public async Task<IActionResult> Crear([FromBody] CrearExpedienteDto dto)
     {
         var r = await _expedientes.CrearAsync(dto);

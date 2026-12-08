@@ -15,8 +15,13 @@ public interface IUsuarioService
         RestablecerPasswordUsuarioDto dto
     );
 
-    Task<ServiceResult<UsuarioDto>> CambiarEstadoAsync(int id, CambiarEstadoUsuarioDto dto, int idUsuarioActual = 0
+    Task<ServiceResult<UsuarioDto>> CambiarEstadoAsync(
+        int id,
+        CambiarEstadoUsuarioDto dto,
+        int idUsuarioActual = 0
     );
+
+    Task<ServiceResult<bool>> EliminarAsync(int id, int idUsuarioActual = 0);
 
     Task<List<Rol>> ObtenerRolesAsync();
 }

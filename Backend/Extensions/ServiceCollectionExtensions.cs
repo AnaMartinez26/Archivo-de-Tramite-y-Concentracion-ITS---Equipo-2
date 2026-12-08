@@ -1,3 +1,5 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using System.Text;
 using Backend.Data;
 using Backend.Helpers;
@@ -26,6 +28,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUsuarioService, UsuarioService>();
         services.AddSingleton<JwtHelper>();
+        services.AddSingleton<TokenRevocationService>();
+        services.AddSingleton<LoginAttemptService>();
 
         // Documentos
         services.AddScoped<IDocumentoRepository, DocumentoRepository>();
@@ -66,6 +70,11 @@ public static class ServiceCollectionExtensions
         // Gestión de vigencias
         services.AddScoped<IVigenciaRepository, VigenciaRepository>();
         services.AddScoped<IVigenciaService, VigenciaService>();
+
+        // Configuración general del sistema
+        services.AddScoped<IConfiguracionRepository, ConfiguracionRepository>();
+        services.AddScoped<IConfiguracionService, ConfiguracionService>();
+
         return services;
     }
 
@@ -95,11 +104,39 @@ public static class ServiceCollectionExtensions
                     IssuerSigningKey = new SymmetricSecurityKey(
                         Encoding.UTF8.GetBytes(key)),
                     ValidateLifetime = true,
-                    ClockSkew = TimeSpan.FromMinutes(1)
+                    ClockSkew = TimeSpan.FromSeconds(30)
                 };
 
                 options.Events = new JwtBearerEvents
                 {
+                    OnTokenValidated = ctx =>
+                    {
+                        var revocacion = ctx.HttpContext.RequestServices
+                            .GetRequiredService<TokenRevocationService>();
+
+                        var jti = ctx.Principal?.FindFirstValue(JwtRegisteredClaimNames.Jti);
+                        if (revocacion.EstaTokenRevocado(jti))
+                        {
+                            ctx.Fail("La sesión ya fue cerrada.");
+                            return Task.CompletedTask;
+                        }
+
+                        if (int.TryParse(ctx.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+                        {
+                            long? iat = long.TryParse(ctx.Principal?.FindFirstValue(JwtRegisteredClaimNames.Iat), out var iatVal)
+                                ? iatVal
+                                : null;
+
+                            if (revocacion.EstaSesionUsuarioInvalidada(userId, iat))
+                            {
+                                ctx.Fail("Las credenciales del usuario cambiaron. Inicia sesión nuevamente.");
+                                return Task.CompletedTask;
+                            }
+                        }
+
+                        return Task.CompletedTask;
+                    },
+
                     OnChallenge = async ctx =>
                     {
                         ctx.HandleResponse();

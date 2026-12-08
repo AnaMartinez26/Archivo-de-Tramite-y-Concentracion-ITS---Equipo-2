@@ -1,9 +1,18 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { NavLink, Link, Outlet, useLocation, useNavigate } from '../../router/router.jsx';
 import { Icon, useToast } from '../ui/index.js';
 import { MODS } from '../../modulos/index.js';
 import { filtrarModulosPorRol } from '../../modulos/roles.config.js';
-import { getUsuario, clearSesion } from '../../api/sesion.js';
+import {
+  getUsuario,
+  isAuthenticated,
+  registrarActividad,
+  obtenerMilisegundosInactivo,
+  onSesionCerrada,
+  INACTIVIDAD_MAX_MS,
+  AVISO_INACTIVIDAD_MS
+} from '../../api/sesion.js';
+import { logoutApi } from '../../api/auth.js';
 import LogoImg from '../../assets/its-logo.png';
 
 export const Logo = () => (
@@ -24,13 +33,88 @@ export default function Layout() {
   const { pathname } = useLocation();
   const nav = useNavigate();
   const toast = useToast();
+  const avisoMostradoRef = useRef(false);
+  const cerrandoRef = useRef(false);
   const usuario = getUsuario();
   const modulosVisibles = filtrarModulosPorRol(MODS, usuario?.rol);
   const moduloActual = MODS.find(x => x.path === pathname);
 
-  const salir = ev => {
+  // Vigila inactividad del usuario (cierre automático a los 10 minutos)
+  useEffect(() => {
+    let ultimoMouseMs = 0;
+
+    const marcarActividad = () => {
+      avisoMostradoRef.current = false;
+      registrarActividad();
+    };
+
+    const marcarMouse = () => {
+      const ahora = Date.now();
+      if (ahora - ultimoMouseMs < 5000) return;
+      ultimoMouseMs = ahora;
+      marcarActividad();
+    };
+
+    const verificarInactividad = () => {
+      if (cerrandoRef.current) return;
+
+      if (!isAuthenticated()) {
+        cerrandoRef.current = true;
+        toast('Tu sesión se cerró automáticamente por inactividad.', 'err');
+        nav('/login', { replace: true });
+        return;
+      }
+
+      const inactivoMs = obtenerMilisegundosInactivo();
+      if (inactivoMs >= INACTIVIDAD_MAX_MS) {
+        cerrandoRef.current = true;
+        logoutApi('inactividad').finally(() => {
+          toast('Tu sesión se cerró automáticamente tras 10 minutos de inactividad.', 'err');
+          nav('/login', { replace: true });
+        });
+      } else if (inactivoMs >= AVISO_INACTIVIDAD_MS && !avisoMostradoRef.current) {
+        avisoMostradoRef.current = true;
+        toast('Por seguridad, tu sesión se cerrará en 1 minuto por inactividad.', 'info');
+      }
+    };
+
+    const alVisibilidadOFoco = () => verificarInactividad();
+
+    const eventosDirectos = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
+    eventosDirectos.forEach(ev =>
+      window.addEventListener(ev, marcarActividad, { passive: true })
+    );
+    window.addEventListener('mousemove', marcarMouse, { passive: true });
+    window.addEventListener('focus', alVisibilidadOFoco);
+    document.addEventListener('visibilitychange', alVisibilidadOFoco);
+
+    const intervalo = window.setInterval(verificarInactividad, 5000);
+
+    const desuscribir = onSesionCerrada(motivo => {
+      if (cerrandoRef.current) return;
+      cerrandoRef.current = true;
+      if (motivo === 'inactividad') {
+        toast('Tu sesión se cerró automáticamente tras 10 minutos de inactividad.', 'err');
+      } else if (motivo === 'expirada') {
+        toast('Tu sesión ha expirado. Inicia sesión nuevamente.', 'err');
+      }
+      nav('/login', { replace: true });
+    });
+
+    return () => {
+      eventosDirectos.forEach(ev => window.removeEventListener(ev, marcarActividad));
+      window.removeEventListener('mousemove', marcarMouse);
+      window.removeEventListener('focus', alVisibilidadOFoco);
+      document.removeEventListener('visibilitychange', alVisibilidadOFoco);
+      window.clearInterval(intervalo);
+      desuscribir();
+    };
+  }, []);
+
+  const salir = async ev => {
     ev.preventDefault();
-    clearSesion();
+    cerrandoRef.current = true;
+    await logoutApi('manual');
     toast('Sesión cerrada correctamente', 'info');
     nav('/login', { replace: true });
   };
@@ -45,12 +129,6 @@ export default function Layout() {
             <small>Archivo de Concentración</small>
           </div>
         </div>
-        {usuario?.rol && (
-          <div className="side-role">
-            <Icon name="ShieldCheck" size={14} />
-            <span>Vista: {usuario.rol}</span>
-          </div>
-        )}
         <nav onClick={() => setMenuAbierto(false)}>
           <NavLink to="/dashboard">
             <Icon name="Home" />
@@ -79,7 +157,6 @@ export default function Layout() {
             <span className="usr" title={usuario.correo}>
               <Icon name="Users" size={15} />
               <b>{usuario.nombreCompleto || usuario.nombre}</b>
-              {usuario.rol && <small>({usuario.rol})</small>}
             </span>
           )}
           <a href="#/login" className="out" onClick={salir}>

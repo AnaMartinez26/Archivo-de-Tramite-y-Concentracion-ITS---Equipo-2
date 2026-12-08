@@ -74,7 +74,7 @@ export default function Dashboard() {
             <div>
               <div className="row wrap">
                 <strong>{u.nombreCompleto || u.nombre}</strong>
-                {u.rol && <Badge estado={u.rol} />}
+                {u.rol && <Badge estado={`Vista: ${u.rol}`} />}
               </div>
               <small>
                 {u.correo}

@@ -71,6 +71,10 @@ import {
   ejecutarVerificacionIntegridad,
   exportarReporteAuditoriaCsv
 } from '../modulos/auditoria/auditoria.service.js';
+import {
+  obtenerConfiguracion,
+  guardarConfiguracion
+} from '../modulos/configuracion/configuracion.service.js';
 // Módulos cuyo comportamiento proviene del segundo ModulePage
 const MODULOS_GESTION = ['/clasificacion', '/vigencias', '/prestamos'];
 
@@ -204,6 +208,16 @@ const reload = async () => {
               'err'
             );
           }
+        }
+      })();
+    } else if (m.path === '/configuracion') {
+      (async () => {
+        try {
+          const cfg = await obtenerConfiguracion();
+          if (!active) return;
+          setV(cfg);
+        } catch (ex) {
+          if (active) toast(ex?.message || 'Error al cargar la configuración', 'err');
         }
       })();
     } else if (m.api?.list) {
@@ -372,6 +386,17 @@ const seleccionarCajaAlmacenamiento = fila => {
     });
     setErr(errores);
     if (Object.keys(errores).length) return toast('Completa los campos obligatorios', 'err');
+
+    if (m.path === '/configuracion' && getToken()) {
+      try {
+        const { message } = await guardarConfiguracion(v);
+        setErr({});
+        return toast(message);
+      } catch (ex) {
+        return toast(ex?.message || 'Error al guardar la configuración', 'err');
+      }
+    }
+
     if (!m.cols) return toast('Configuración guardada (solo en esta sesión)');
 
     if (m.path === '/usuarios' && getToken()) {
@@ -725,7 +750,7 @@ const seleccionarCajaAlmacenamiento = fila => {
         setErr({});
         setV({
           nombre: fila.nombre,
-          padre: fila.padre,
+          padre: fila.id_padre != null ? String(fila.id_padre) : '',
           descripcion: fila.descripcion,
           plazo: fila.plazo === '' ? '' : String(fila.plazo),
           destino: fila.destino,
@@ -745,6 +770,20 @@ const seleccionarCajaAlmacenamiento = fila => {
             toast('Árbol archivístico sincronizado con el servidor');
           } catch (ex) {
             toast(ex?.message || 'Error al sincronizar el árbol archivístico', 'err');
+          }
+        })();
+        return;
+      }
+
+      if (b.a === 'reload_cfg' && m.path === '/configuracion') {
+        if (!getToken()) return toast('Inicia sesión para recargar la configuración', 'err');
+        (async () => {
+          try {
+            setV(await obtenerConfiguracion());
+            setErr({});
+            toast('Parámetros recargados desde el servidor', 'info');
+          } catch (ex) {
+            toast(ex?.message || 'Error al recargar la configuración', 'err');
           }
         })();
         return;
@@ -1149,11 +1188,12 @@ const seleccionarCajaAlmacenamiento = fila => {
         let options = f.options;
 
         if (f.dyn) {
-          // Los módulos de gestión usan el nombre como valor; los demás usan el id
-          options =
-            MODULOS_GESTION.includes(m.path)
-              ? rows.map(r => r.nombre)
-              : rows.map(r => ({ value: r.id, label: r.nombre }));
+          options = rows
+            .filter(r => r.id !== editRef.current)
+            .map(r => ({
+              value: r.id,
+              label: r.padre ? `${r.nombre} (${r.padre})` : r.nombre
+            }));
         }
 
         if (f.catalog === 'clasificaciones') {
@@ -1194,6 +1234,9 @@ const seleccionarCajaAlmacenamiento = fila => {
                   'El folio no es modificable al editar. Usa "Limpiar Lote" para crear otro.',
                   'info'
                 );
+              }
+              if (err[f.k]) {
+                setErr(prev => ({ ...prev, [f.k]: undefined }));
               }
               setV(s => ({ ...s, [f.k]: x }));
             }}

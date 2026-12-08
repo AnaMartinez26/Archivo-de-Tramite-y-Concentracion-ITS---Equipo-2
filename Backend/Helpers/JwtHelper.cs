@@ -20,6 +20,7 @@ public class JwtHelper
         var minutos = _config.GetValue("Jwt:ExpiraMinutos", 480);
         var expira = DateTime.UtcNow.AddMinutes(minutos);
 
+        var ahoraEpoch = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var claims = new List<Claim>
         {
             new(JwtRegisteredClaimNames.Sub, usuario.Id.ToString()),
@@ -28,6 +29,7 @@ public class JwtHelper
             new(ClaimTypes.Email, usuario.Correo),
             new(ClaimTypes.Role, usuario.Rol.Nombre),
             new("num_empleado", usuario.NumEmpleado.ToString()),
+            new(JwtRegisteredClaimNames.Iat, ahoraEpoch.ToString(), ClaimValueTypes.Integer64),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
 

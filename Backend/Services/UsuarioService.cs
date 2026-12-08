@@ -12,8 +12,13 @@ namespace Backend.Services;
 public class UsuarioService : IUsuarioService
 {
     private readonly IUsuarioRepository _usuarios;
+    private readonly TokenRevocationService _revocacion;
 
-    public UsuarioService(IUsuarioRepository usuarios) => _usuarios = usuarios;
+    public UsuarioService(IUsuarioRepository usuarios, TokenRevocationService revocacion)
+    {
+        _usuarios = usuarios;
+        _revocacion = revocacion;
+    }
 
     public async Task<List<UsuarioDto>> ObtenerTodosAsync() =>
         (await _usuarios.ObtenerTodosAsync()).Select(u => u.ToDto()).ToList();
@@ -113,6 +118,9 @@ public class UsuarioService : IUsuarioService
             return ServiceResult<UsuarioDto>.Error(
                 "El rol seleccionado no existe.", 400);
 
+        var rolAnterior = usuario.IdRol;
+        var cambioPassword = !string.IsNullOrWhiteSpace(dto.Password);
+
         usuario.NumEmpleado = dto.NumEmpleado;
         usuario.Nombre = dto.Nombre.Trim();
         usuario.ApellidoP = dto.ApellidoP.Trim();
@@ -128,9 +136,9 @@ public class UsuarioService : IUsuarioService
             : dto.Puesto.Trim();
 
         // Solo cambiar la contraseña si se proporcionó una nueva.
-        if (!string.IsNullOrWhiteSpace(dto.Password))
+        if (cambioPassword)
         {
-            usuario.Pass = PasswordHasher.Hash(dto.Password);
+            usuario.Pass = PasswordHasher.Hash(dto.Password!);
         }
 
         try
@@ -143,6 +151,11 @@ public class UsuarioService : IUsuarioService
                 "No se pudo actualizar: el correo o número de empleado ya existe.",
                 409
             );
+        }
+
+        if (cambioPassword || rolAnterior != dto.IdRol || dto.Estado != "Activo")
+        {
+            _revocacion.InvalidarSesionesUsuario(id);
         }
 
         // Recargar para obtener también el rol actualizado.
@@ -168,6 +181,7 @@ public class UsuarioService : IUsuarioService
         usuario.Pass = PasswordHasher.Hash(dto.NuevaPassword);
 
         await _usuarios.GuardarCambiosAsync();
+        _revocacion.InvalidarSesionesUsuario(id);
 
         return ServiceResult<UsuarioDto>.Ok(
             usuario.ToDto(),
@@ -208,6 +222,11 @@ public class UsuarioService : IUsuarioService
 
         await _usuarios.GuardarCambiosAsync();
 
+        if (nuevoEstado == "Inactivo")
+        {
+            _revocacion.InvalidarSesionesUsuario(id);
+        }
+
         var accion = nuevoEstado == "Activo"
             ? "activado"
             : "desactivado";
@@ -216,6 +235,42 @@ public class UsuarioService : IUsuarioService
             usuario.ToDto(),
             $"Usuario {accion} correctamente."
         );
+    }
+
+    public async Task<ServiceResult<bool>> EliminarAsync(int id, int idUsuarioActual = 0)
+    {
+        var usuario = await _usuarios.ObtenerPorIdAsync(id);
+
+        if (usuario is null)
+            return ServiceResult<bool>.Error("Usuario no encontrado.", 404);
+
+        if (idUsuarioActual > 0 && usuario.Id == idUsuarioActual)
+            return ServiceResult<bool>.Error("No puedes eliminar tu propio usuario.", 400);
+
+        if (await _usuarios.TieneRegistrosRelacionadosAsync(id))
+        {
+            return ServiceResult<bool>.Error(
+                "No se puede eliminar porque el usuario tiene operaciones o bitácora asociadas. Usa \"Desactivar\".",
+                409
+            );
+        }
+
+        _usuarios.Eliminar(usuario);
+
+        try
+        {
+            await _usuarios.GuardarCambiosAsync();
+        }
+        catch (DbUpdateException)
+        {
+            return ServiceResult<bool>.Error(
+                "No se pudo eliminar el usuario porque tiene registros relacionados. Usa \"Desactivar\".",
+                409
+            );
+        }
+
+        _revocacion.InvalidarSesionesUsuario(id);
+        return ServiceResult<bool>.Ok(true, "Usuario eliminado correctamente.");
     }
 
     public Task<List<Rol>> ObtenerRolesAsync() =>

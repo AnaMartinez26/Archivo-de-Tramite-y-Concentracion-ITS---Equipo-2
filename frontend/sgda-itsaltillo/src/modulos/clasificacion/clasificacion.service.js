@@ -28,8 +28,11 @@ function armarCuerpo(v, rows) {
   if (!nombre) throw new Error('El nombre del valor archivístico es obligatorio.');
 
   let idPadre = null;
-  if (v.padre) {
-    const padre = rows.find(r => r.nombre === v.padre);
+  if (v.padre !== undefined && v.padre !== null && String(v.padre).trim() !== '') {
+    const textoPadre = String(v.padre).trim();
+    const padre =
+      rows.find(r => String(r.id) === textoPadre) ||
+      rows.find(r => r.nombre === textoPadre);
     if (!padre) throw new Error('La clasificación padre seleccionada no existe.');
     idPadre = padre.id;
   }

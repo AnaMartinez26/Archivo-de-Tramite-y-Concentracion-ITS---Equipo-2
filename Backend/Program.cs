@@ -28,6 +28,7 @@ else
     app.UseHttpsRedirection();
 }
 
+app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseCors("Frontend");
 app.UseMiddleware<ExceptionMiddleware>();
 

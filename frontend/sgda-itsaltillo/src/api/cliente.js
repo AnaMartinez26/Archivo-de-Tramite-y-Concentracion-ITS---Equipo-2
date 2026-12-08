@@ -1,13 +1,24 @@
 // Cliente HTTP para comunicarse con el Backend (ASP.NET Core API)
-import { getToken, clearSesion } from './sesion.js';
+import { getToken, clearSesion, registrarActividad } from './sesion.js';
 
 export const API_URL =
   (typeof localStorage !== 'undefined' && localStorage.getItem('satc_api_url')) ||
   'http://localhost:5037/api';
 
-// Hace la petición agregando el token. Si el servidor responde 401, cierra la sesión.
+// Hace la petición agregando el token. Si el servidor responde 401 o expiró la sesión, redirige al login.
 async function enviar(path, options = {}) {
+  const esRutaPublica = path === '/auth/login';
   const token = getToken();
+
+  if (!esRutaPublica && !token) {
+    location.replace('#/login');
+    throw crearError('Tu sesión expiró por inactividad. Inicia sesión nuevamente.', 401);
+  }
+
+  if (token && path !== '/auth/logout') {
+    registrarActividad();
+  }
+
   const esFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
 
   const headers = {
@@ -18,16 +29,21 @@ async function enviar(path, options = {}) {
 
   let res;
   try {
-    res = await fetch(`${API_URL}${path}`, { ...options, headers });
+    res = await fetch(`${API_URL}${path}`, {
+      ...options,
+      headers,
+      cache: 'no-store',
+      credentials: 'omit'
+    });
   } catch {
     throw new Error(
       `No se pudo conectar con el servidor (${API_URL}). Verifica que el Backend esté en ejecución.`
     );
   }
 
-  if (res.status === 401 && path !== '/auth/login') {
-    clearSesion();
-    location.hash = '/login';
+  if (res.status === 401 && !esRutaPublica && path !== '/auth/logout') {
+    clearSesion('expirada');
+    location.replace('#/login');
   }
   return res;
 }

@@ -23,7 +23,9 @@ export default {
       ph: 'Describe la serie'
     }),
     f('plazo', 'Plazo de Conservación (años)', 'number', {
-      ph: 'Años'
+      ph: 'Años',
+      min: 0,
+      step: 1
     }),
     f('destino', 'Destino Final', 'select', {
       options: [
@@ -47,6 +49,8 @@ export default {
 
   btns: [
     { l: 'Agregar Nivel/Serie', a: 'save', p: 1, i: 'Plus' },
-    { l: 'Eliminar Nivel', a: 'del', d: 1, i: 'Trash2' }
+    { l: 'Modificar Estructura', a: 'edit', i: 'Pencil' },
+    { l: 'Eliminar Nivel', a: 'del', d: 1, i: 'Trash2' },
+    { l: 'Sincronizar Árbol', a: 'sync', i: 'RefreshCw' }
   ]
 };

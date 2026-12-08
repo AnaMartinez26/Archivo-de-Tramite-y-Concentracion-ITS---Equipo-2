@@ -127,6 +127,7 @@ const esc = t =>
 export function imprimirVale(fila) {
   const w = window.open('', '_blank', 'width=720,height=800');
   if (!w) return false;
+  w.opener = null;
   w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Vale de préstamo ${esc(fila.folio_pase_salida)}</title>
 <style>body{font-family:Arial,sans-serif;margin:40px;color:#111}h1{font-size:20px;margin-bottom:4px}
 table{border-collapse:collapse;width:100%;margin-top:20px}td{border:1px solid #888;padding:8px}td:first-child{width:35%;font-weight:bold;background:#f3f3f3}

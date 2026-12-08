@@ -1,4 +1,3 @@
-
 import { useId, useState } from 'react';
 import { Button } from './Button.jsx';
 
@@ -20,7 +19,7 @@ export function TagInput({ id, value, onChange, placeholder, ph }) {
           placeholder={placeholder || ph}
           onChange={e => setTexto(e.target.value)}
           onKeyDown={e => {
-            if (e.key === 'Enter') {
+            if (e.key === 'Enter' && !e.nativeEvent?.isComposing) {
               e.preventDefault();
               agregar();
             }
@@ -49,10 +48,18 @@ export function TagInput({ id, value, onChange, placeholder, ph }) {
 export function Field({ field, f, value, onChange, error }) {
   const def = field || f;
   const id = useId();
+  const errorId = `${id}-err`;
+  const nombreCampo = def.k || def.name;
   const valor = value ?? (def.type === 'tags' ? [] : '');
   const placeholder = def.placeholder || def.ph;
-  const esRequerido = def.required || def.req;
+  const esRequerido = Boolean(def.required || def.req);
   const alCambiar = e => onChange(e.target.value);
+  const ariaProps = {
+    name: nombreCampo,
+    required: esRequerido || undefined,
+    'aria-invalid': error ? true : undefined,
+    'aria-describedby': error ? errorId : undefined
+  };
 
   let control;
 
@@ -63,7 +70,7 @@ export function Field({ field, f, value, onChange, error }) {
         : placeholder || 'Seleccionar';
 
     control = (
-      <select id={id} value={valor} onChange={alCambiar}>
+      <select id={id} value={valor} onChange={alCambiar} {...ariaProps}>
         <option value="">{textoVacio}</option>
         {(def.options || []).map(o => {
           const objeto = typeof o === 'object' && o !== null;
@@ -86,6 +93,7 @@ export function Field({ field, f, value, onChange, error }) {
         value={valor}
         placeholder={placeholder}
         onChange={alCambiar}
+        {...ariaProps}
       />
     );
   } else if (def.type === 'tags') {
@@ -109,6 +117,7 @@ export function Field({ field, f, value, onChange, error }) {
         min={def.min}
         max={def.max}
         step={def.step}
+        {...ariaProps}
       />
     );
   }
@@ -120,7 +129,11 @@ export function Field({ field, f, value, onChange, error }) {
         {esRequerido && <span aria-hidden="true"> *</span>}
       </label>
       {control}
-      {error && <small role="alert">{error}</small>}
+      {error && (
+        <small id={errorId} role="alert">
+          {error}
+        </small>
+      )}
     </div>
   );
 }

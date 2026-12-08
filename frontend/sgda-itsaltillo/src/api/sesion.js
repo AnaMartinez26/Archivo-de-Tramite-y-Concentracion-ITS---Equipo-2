@@ -1,60 +1,138 @@
-// Sesión del usuario guardada en localStorage (token JWT, expiración y datos del usuario)
+// Gestión segura de sesión en memoria (sin persistencia en localStorage ni sessionStorage).
+// Al cerrar, recargar o salir de la aplicación, la sesión se destruye y exige iniciar sesión nuevamente.
 
-const TOKEN_KEY = 'satc_token';
-const USER_KEY = 'satc_usuario';
-const EXP_KEY = 'satc_expira';
+const LEGACY_KEYS = ['satc_token', 'satc_usuario', 'satc_expira'];
+
+// Tiempo máximo sin actividad antes de cerrar sesión automáticamente (10 minutos)
+export const INACTIVIDAD_MAX_MS = 10 * 60 * 1000;
+// Aviso preventivo 1 minuto antes del cierre automático (9 minutos)
+export const AVISO_INACTIVIDAD_MS = 9 * 60 * 1000;
+
+let estadoSesion = {
+  token: null,
+  expiraMs: 0,
+  usuario: null,
+  ultimaActividadMs: 0
+};
+
+const suscriptoresCierre = new Set();
+
+function limpiarAlmacenamientoNavegador() {
+  for (const clave of LEGACY_KEYS) {
+    try {
+      localStorage.removeItem(clave);
+    } catch {
+      // Ignorar si el navegador restringe el acceso a localStorage
+    }
+    try {
+      sessionStorage.removeItem(clave);
+    } catch {
+      // Ignorar si el navegador restringe el acceso a sessionStorage
+    }
+  }
+}
+
+// Purgar cualquier sesión persistida de versiones anteriores al cargar la aplicación
+if (typeof window !== 'undefined') {
+  limpiarAlmacenamientoNavegador();
+
+  // Evitar que la caché back/forward (bfcache) del navegador restaure una sesión cerrada
+  window.addEventListener('pagehide', () => clearSesion('salida'));
+  window.addEventListener('pageshow', ev => {
+    if (ev.persisted) clearSesion('salida');
+  });
+}
+
+function notificarCierre(motivo) {
+  suscriptoresCierre.forEach(fn => {
+    try {
+      fn(motivo);
+    } catch {
+      // Evitar que un suscriptor interrumpa a los demás
+    }
+  });
+}
+
+export function onSesionCerrada(callback) {
+  suscriptoresCierre.add(callback);
+  return () => suscriptoresCierre.delete(callback);
+}
+
+export function registrarActividad() {
+  if (!estadoSesion.token) return;
+  const ahora = Date.now();
+  if (ahora - estadoSesion.ultimaActividadMs >= INACTIVIDAD_MAX_MS) {
+    clearSesion('inactividad');
+    return;
+  }
+  estadoSesion.ultimaActividadMs = ahora;
+}
+
+export function obtenerMilisegundosInactivo() {
+  if (!estadoSesion.token || !estadoSesion.ultimaActividadMs) return 0;
+  return Math.max(0, Date.now() - estadoSesion.ultimaActividadMs);
+}
 
 export function getToken() {
-  try {
-    const token = localStorage.getItem(TOKEN_KEY);
-    if (!token) return null;
+  if (!estadoSesion.token) return null;
 
-    const expira = localStorage.getItem(EXP_KEY);
-    if (expira && new Date(expira) <= new Date()) {
-      clearSesion();
-      return null;
-    }
-    return token;
-  } catch {
+  const ahora = Date.now();
+  if (estadoSesion.expiraMs && ahora >= estadoSesion.expiraMs) {
+    clearSesion('expirada');
     return null;
   }
+
+  if (
+    estadoSesion.ultimaActividadMs &&
+    ahora - estadoSesion.ultimaActividadMs >= INACTIVIDAD_MAX_MS
+  ) {
+    clearSesion('inactividad');
+    return null;
+  }
+
+  return estadoSesion.token;
 }
 
 export function getUsuario() {
-  try {
-    if (!getToken()) return null;
-    const raw = localStorage.getItem(USER_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
+  if (!getToken()) return null;
+  return estadoSesion.usuario ? { ...estadoSesion.usuario } : null;
 }
 
 export function setSesion({ token, expira, usuario }) {
-  try {
-    if (token) localStorage.setItem(TOKEN_KEY, token);
-    if (expira) localStorage.setItem(EXP_KEY, expira);
-    if (usuario) localStorage.setItem(USER_KEY, JSON.stringify(usuario));
-  } catch {
-    // Ignorar errores de almacenamiento local
+  limpiarAlmacenamientoNavegador();
+  if (!token) {
+    clearSesion();
+    return;
   }
+
+  const ahora = Date.now();
+  const expiraParsed = expira ? new Date(expira).getTime() : 0;
+
+  estadoSesion = {
+    token,
+    expiraMs: Number.isFinite(expiraParsed) && expiraParsed > 0 ? expiraParsed : ahora + 60 * 60 * 1000,
+    usuario: usuario ? { ...usuario } : null,
+    ultimaActividadMs: ahora
+  };
 }
 
 export function setUsuario(usuario) {
-  try {
-    localStorage.setItem(USER_KEY, JSON.stringify(usuario));
-  } catch {
-    // Ignorar errores de almacenamiento local
-  }
+  if (!estadoSesion.token) return;
+  estadoSesion.usuario = usuario ? { ...usuario } : null;
 }
 
-export function clearSesion() {
-  try {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
-    localStorage.removeItem(EXP_KEY);
-  } catch {
-    // Ignorar errores de almacenamiento local
+export function clearSesion(motivo = 'manual') {
+  const teniaSesion = Boolean(estadoSesion.token);
+  estadoSesion = {
+    token: null,
+    expiraMs: 0,
+    usuario: null,
+    ultimaActividadMs: 0
+  };
+  limpiarAlmacenamientoNavegador();
+
+  if (teniaSesion && motivo !== 'manual') {
+    notificarCierre(motivo);
   }
 }
 

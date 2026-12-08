@@ -34,6 +34,7 @@ export default function Login() {
       );
       nav('/dashboard', { replace: true });
     } catch (err) {
+      setP('');
       const msg = err?.message || 'No se pudo iniciar sesión.';
       setE({ api: msg });
       toast(msg, 'err');

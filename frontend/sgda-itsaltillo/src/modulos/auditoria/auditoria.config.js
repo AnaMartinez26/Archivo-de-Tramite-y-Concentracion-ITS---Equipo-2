@@ -10,7 +10,18 @@ export default {
   search: 'Buscar por usuario, módulo o descripción',
   filters: [
     f('accion', 'Acción Realizada', 'select', {
-      options: ['Inicio de Sesión', 'Creación', 'Modificación', 'Eliminación', 'Descarga', 'Verificación', 'Auditoría Manual'],
+      options: [
+        'Inicio de Sesión',
+        'Cierre de Sesión',
+        'Intento Fallido',
+        'Bloqueo Login',
+        'Creación',
+        'Modificación',
+        'Eliminación',
+        'Descarga',
+        'Verificación',
+        'Auditoría Manual'
+      ],
       ph: 'Todas las acciones'
     })
   ],

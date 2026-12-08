@@ -19,6 +19,7 @@ public class AppDbContext : DbContext
     public DbSet<Disposicion> Disposiciones { get; set; }
     public DbSet<Prestamo> Prestamos { get; set; }
     public DbSet<Auditoria> Auditorias { get; set; }
+    public DbSet<Configuracion> Configuraciones { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -30,6 +30,7 @@ public class ClasificacionController : ControllerBase
 
     // POST api/clasificaciones
     [HttpPost]
+    [Authorize(Roles = "Administrador,Encargada de Archivo")]
     public async Task<IActionResult> Crear(
         [FromBody] CrearClasificacionDto dto)
     {
@@ -49,6 +50,7 @@ public class ClasificacionController : ControllerBase
 
     // PUT api/clasificaciones/5
     [HttpPut("{id:int}")]
+    [Authorize(Roles = "Administrador,Encargada de Archivo")]
     public async Task<IActionResult> Actualizar(
         int id,
         [FromBody] ActualizarClasificacionDto dto)
@@ -67,6 +69,7 @@ public class ClasificacionController : ControllerBase
 
     // DELETE api/clasificaciones/5
     [HttpDelete("{id:int}")]
+    [Authorize(Roles = "Administrador,Encargada de Archivo")]
     public async Task<IActionResult> Eliminar(int id)
     {
         var resultado = await _clasificaciones.EliminarAsync(id);

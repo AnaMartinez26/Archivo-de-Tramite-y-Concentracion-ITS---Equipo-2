@@ -38,8 +38,18 @@ public class UsuarioRepository : IUsuarioRepository
     public Task<List<Rol>> ObtenerRolesAsync() =>
         _db.Roles.AsNoTracking().OrderBy(r => r.Id).ToListAsync();
 
+    public async Task<bool> TieneRegistrosRelacionadosAsync(int idUsuario) =>
+        await _db.Documentos.AnyAsync(d => d.IdUsuarioDigitalizo == idUsuario) ||
+        await _db.Prestamos.AnyAsync(p => p.IdSolicitante == idUsuario || p.IdUsuarioRegistra == idUsuario) ||
+        await _db.Tramites.AnyAsync(t => t.IdSolicitante == idUsuario || t.IdUsuarioRevisa == idUsuario) ||
+        await _db.Disposiciones.AnyAsync(d => d.IdUsuarioAutoriza == idUsuario) ||
+        await _db.Auditorias.AnyAsync(a => a.IdUsuario == idUsuario);
+
     public async Task AgregarAsync(Usuario usuario) =>
         await _db.Usuarios.AddAsync(usuario);
+
+    public void Eliminar(Usuario usuario) =>
+        _db.Usuarios.Remove(usuario);
 
     public Task GuardarCambiosAsync() => _db.SaveChangesAsync();
 }

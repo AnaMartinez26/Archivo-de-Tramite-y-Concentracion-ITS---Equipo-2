@@ -27,6 +27,7 @@ public class EtiquetadoController : ControllerBase
     }
 
     [HttpPost("generar")]
+    [Authorize(Roles = "Administrador,Encargada de Archivo,Servicio Social")]
     public async Task<IActionResult> Generar(
         [FromBody] CrearEtiquetaDto dto)
     {

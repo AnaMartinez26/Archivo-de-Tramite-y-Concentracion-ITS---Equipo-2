@@ -20,6 +20,9 @@ const generarHtml = (js, css) => `<!doctype html>
 <html lang="es">
 <head><meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate"/>
+<meta http-equiv="Pragma" content="no-cache"/>
+<meta name="referrer" content="no-referrer"/>
 <title>SGDA – Instituto Tecnológico de Saltillo</title>
 <style>${css}</style>
 </head>

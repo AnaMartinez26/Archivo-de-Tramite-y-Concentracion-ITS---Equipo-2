@@ -12,6 +12,8 @@ public interface IUsuarioRepository
     Task<bool> ExisteNumEmpleadoAsync(int numEmpleado);
     Task<bool> ExisteRolAsync(int idRol);
     Task<List<Rol>> ObtenerRolesAsync();
+    Task<bool> TieneRegistrosRelacionadosAsync(int idUsuario);
     Task AgregarAsync(Usuario usuario);
+    void Eliminar(Usuario usuario);
     Task GuardarCambiosAsync();
 }

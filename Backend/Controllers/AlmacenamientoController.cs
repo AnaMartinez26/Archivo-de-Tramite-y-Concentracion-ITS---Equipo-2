@@ -25,6 +25,7 @@ public class AlmacenamientoController : ControllerBase
 
     // POST api/almacenamiento/cajas
     [HttpPost("cajas")]
+    [Authorize(Roles = "Administrador,Encargada de Archivo,Servicio Social")]
     public async Task<IActionResult> CrearCaja([FromBody] CrearCajaDto dto)
     {
         var resultado = await _cajas.CrearAsync(dto);
@@ -36,6 +37,7 @@ public class AlmacenamientoController : ControllerBase
 
     // PUT api/almacenamiento/cajas/5/ubicacion
     [HttpPut("cajas/{id:int}/ubicacion")]
+    [Authorize(Roles = "Administrador,Encargada de Archivo,Servicio Social")]
     public async Task<IActionResult> MoverCaja(int id, [FromBody] MoverUbicacionDto dto)
     {
         var resultado = await _cajas.MoverAsync(id, dto);

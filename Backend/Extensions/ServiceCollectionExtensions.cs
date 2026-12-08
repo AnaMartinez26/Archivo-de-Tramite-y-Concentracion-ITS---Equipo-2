@@ -59,6 +59,13 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAuditoriaRepository, AuditoriaRepository>();
         services.AddScoped<IAuditoriaService, AuditoriaService>();
         
+        // Préstamos
+        services.AddScoped<IPrestamoRepository, PrestamoRepository>();
+        services.AddScoped<IPrestamoService, PrestamoService>();
+
+        // Gestión de vigencias
+        services.AddScoped<IVigenciaRepository, VigenciaRepository>();
+        services.AddScoped<IVigenciaService, VigenciaService>();
         return services;
     }
 
